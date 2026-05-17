@@ -1,0 +1,100 @@
+#!/bin/zsh
+
+set -u
+
+APP_NAME="Android Phone Mirror"
+LOG="/tmp/android-phone-mirror-app.log"
+LINGGUANG_PACKAGE="com.antgroup.leopard.android"
+INSTALL_COMMAND="brew install android-platform-tools scrcpy"
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
+
+alert() {
+  /usr/bin/osascript -e "display alert \"$APP_NAME\" message \"$1\" as warning" >/dev/null 2>&1
+}
+
+copy_install_command_and_alert() {
+  local message="$1"
+  /usr/bin/osascript <<OSA >/dev/null 2>&1
+set installCommand to "$INSTALL_COMMAND"
+set dialogResult to display dialog "$message" buttons {"关闭", "复制安装命令"} default button "复制安装命令" with title "$APP_NAME"
+if button returned of dialogResult is "复制安装命令" then
+  set the clipboard to installCommand
+end if
+OSA
+}
+
+choose_device() {
+  local devices="$1"
+  /usr/bin/osascript <<OSA
+set deviceList to paragraphs of "$devices"
+set chosenDevice to choose from list deviceList with title "$APP_NAME" with prompt "选择要镜像的 Android 设备：" OK button name "启动镜像" cancel button name "取消"
+if chosenDevice is false then error number -128
+return item 1 of chosenDevice
+OSA
+}
+
+find_bin() {
+  local name="$1"
+  for candidate in \
+    "/opt/homebrew/bin/$name" \
+    "/usr/local/bin/$name" \
+    "/usr/bin/$name" \
+    "/bin/$name"; do
+    if [[ -x "$candidate" ]]; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+ADB="$(find_bin adb || true)"
+SCRCPY="$(find_bin scrcpy || true)"
+
+if [[ -z "$ADB" && -z "$SCRCPY" ]]; then
+  copy_install_command_and_alert "未找到 adb 和 scrcpy。请先安装依赖。\\n\\n安装命令：\\nbrew install android-platform-tools scrcpy"
+  exit 1
+fi
+
+if [[ -z "$ADB" ]]; then
+  copy_install_command_and_alert "未找到 adb。adb 用于识别 USB 连接的 Android 设备。\\n\\n安装命令：\\nbrew install android-platform-tools"
+  exit 1
+fi
+
+if [[ -z "$SCRCPY" ]]; then
+  copy_install_command_and_alert "未找到 scrcpy。scrcpy 用于显示 Android 手机屏幕镜像。\\n\\n安装命令：\\nbrew install scrcpy"
+  exit 1
+fi
+
+"$ADB" start-server >/dev/null 2>&1
+export ADB="$ADB"
+
+DEVICE_COUNT="$("$ADB" devices | /usr/bin/awk 'NR > 1 && $2 == "device" { count++ } END { print count + 0 }')"
+UNAUTHORIZED_COUNT="$("$ADB" devices | /usr/bin/awk 'NR > 1 && $2 == "unauthorized" { count++ } END { print count + 0 }')"
+
+if [[ "$DEVICE_COUNT" -eq 0 ]]; then
+  if [[ "$UNAUTHORIZED_COUNT" -gt 0 ]]; then
+    alert "已检测到 Android 手机，但尚未授权 USB 调试。\\n\\n请在手机上点击“允许 USB 调试”，建议勾选“始终允许”，然后重新打开本应用。"
+  else
+    alert "未检测到已通过 USB 连接并授权的 Android 手机。\\n\\n检查步骤：\\n1. 用数据线连接手机和 Mac。\\n2. 手机开启开发者选项。\\n3. 开启 USB 调试。\\n4. USB 模式选择“文件传输”或 MTP。\\n5. 手机上允许 USB 调试。"
+  fi
+  exit 1
+fi
+
+SERIAL=""
+if [[ "$DEVICE_COUNT" -gt 1 ]]; then
+  DEVICE_LINES="$("$ADB" devices | /usr/bin/awk 'NR > 1 && $2 == "device" { print $1 }')"
+  SERIAL="$(choose_device "$DEVICE_LINES" || true)"
+  if [[ -z "$SERIAL" ]]; then
+    exit 0
+  fi
+else
+  SERIAL="$("$ADB" devices | /usr/bin/awk 'NR > 1 && $2 == "device" { print $1; exit }')"
+fi
+
+if [[ "${1:-}" == "--open-lingguang" ]]; then
+  "$ADB" -s "$SERIAL" shell monkey -p "$LINGGUANG_PACKAGE" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+fi
+
+exec "$SCRCPY" --serial "$SERIAL" --window-title "Android Phone Mirror - $SERIAL" >"$LOG" 2>&1

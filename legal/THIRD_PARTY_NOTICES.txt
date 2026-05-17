@@ -1,0 +1,27 @@
+Android Phone Mirror - Third Party Notices
+
+This release does not bundle adb, Android SDK Platform-Tools, or scrcpy.
+It detects user-installed command line tools at runtime.
+
+Runtime dependencies:
+
+1. scrcpy
+   Project: https://github.com/Genymobile/scrcpy
+   License: Apache License 2.0
+   Notes: Android Phone Mirror launches a user-installed scrcpy executable.
+   The scrcpy executable is not included in this release.
+
+2. Android Debug Bridge (adb) / Android SDK Platform-Tools
+   Project: https://developer.android.com/tools/releases/platform-tools
+   License: Android SDK License Agreement and/or component licenses.
+   Notes: Android Phone Mirror launches a user-installed adb executable.
+   The adb executable and Android SDK Platform-Tools are not included in
+   this release.
+
+3. Apple macOS system tools
+   Tools: zsh, osascript, awk
+   Notes: These are used from the user's macOS installation.
+
+If a future release bundles third-party binaries, this file must be updated
+to include the bundled component names, versions, source URLs, license texts,
+copyright notices, and any required NOTICE files.

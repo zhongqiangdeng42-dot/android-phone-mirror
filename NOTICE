@@ -1,0 +1,7 @@
+Android Phone Mirror
+Copyright 2026 Zhong Qiang Deng
+
+Licensed under the Apache License, Version 2.0.
+
+This project does not bundle adb, Android SDK Platform-Tools, or scrcpy.
+It launches user-installed copies of those tools at runtime.

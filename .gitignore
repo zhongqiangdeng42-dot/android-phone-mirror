@@ -1,0 +1,23 @@
+# Build outputs
+build/
+dist/
+*.dmg
+*.zip
+
+# Signing and notarization secrets
+packaging/release.env
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+
+# macOS metadata
+.DS_Store
+
+# Local logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+.tmp/
